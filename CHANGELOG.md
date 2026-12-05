@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- **Two tests in `tests/test_encodings.py` failed whenever CI ran them on an AWS-hosted
+  runner.** They pinned that looking up `127.0.0.1.` finds nothing, which holds on macOS and on
+  GitHub's Azure-hosted Ubuntu runners. On its AWS-hosted ones the same image resolves the name
+  to 127.0.0.1, so the scheduled runs of 2026-11-16 and 2026-11-23 and Dependabot's #39 failed,
+  and the next run passed. Neither glibc nor macOS reads the trailing-dot form as an address; it
+  goes to DNS as a name, and what DNS answers is a fact about the network. Both outcomes are refusals,
+  and the tests now accept exactly those two: no answer, or 127.0.0.1 refused by the address
+  table. A new test pins the C-library fact alone with `AI_NUMERICHOST`, and a regression test
+  answers the name the way the AWS runners do, so both paths run on every machine. Nothing
+  under `src/` changes.
+
 ## 0.4.1 - 2026-10-25
 
 ### Fixed
