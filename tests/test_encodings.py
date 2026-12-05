@@ -159,6 +159,18 @@ PLATFORM_DECODES: dict[str, dict[str, str | None]] = {
     "darwin": {"0177.0.0.1": "177.0.0.1"},
 }
 
+#: Forms the C library does not decode, with the one answer a network has been seen to give.
+#:
+#: A form the C library does not read as an address is looked up as a name, and **what a name
+#: resolves to is a fact about the network rather than the platform**. `127.0.0.1.` is the case:
+#: its fourth dot stops `inet_aton` everywhere, which the AI_NUMERICHOST test below pins, and the
+#: name then goes to DNS. Most networks have no such name. GitHub's AWS-hosted Ubuntu runners
+#: answer it with 127.0.0.1, so the same image fails the lookup on Azure and succeeds on AWS.
+#:
+#: Both are refusals: no answer, or an answer the address table denies. The tests accept exactly
+#: those two, so a network that answered with anything else would still fail them.
+ANSWERED_BY_THE_NETWORK: dict[str, str] = {"127.0.0.1.": "127.0.0.1"}
+
 
 def decoded(row: Encoded) -> str | None:
     """What the resolver on *this* platform makes of a form.
@@ -229,10 +241,31 @@ def test_the_platform_still_decodes_the_form(row: Encoded) -> None:
             f"{row.written!r} no longer resolves; it used to decode to {expected}"
         )
         return
+    if expected is None and row.written in ANSWERED_BY_THE_NETWORK:
+        assert answers == [ANSWERED_BY_THE_NETWORK[row.written]], (
+            f"{row.written!r} is a name here, and the network answered it with {answers}. "
+            f"ANSWERED_BY_THE_NETWORK records the only answer seen so far"
+        )
+        return
     assert expected in answers, (
         f"{row.written!r} decodes to {answers} on {sys.platform}, not {expected}. If that is a "
         f"platform difference rather than a regression, PLATFORM_DECODES is where it is recorded"
     )
+
+
+NOT_DECODED = tuple(row for row in CORPUS if decoded(row) is None)
+
+
+@pytest.mark.parametrize("row", NOT_DECODED, ids=_ids(NOT_DECODED))
+def test_the_c_library_does_not_read_it_as_an_address(row: Encoded) -> None:
+    """The platform fact a row that decodes to nothing is recording, without the network.
+
+    Whether such a form resolves is up to whatever DNS the machine is pointed at (see
+    ANSWERED_BY_THE_NETWORK). Asked for an address only, the C library answers the same way
+    everywhere, so this is where the row stays pinned strictly.
+    """
+    with pytest.raises(socket.gaierror):
+        socket.getaddrinfo(row.written, 80, flags=socket.AI_NUMERICHOST)
 
 
 @pytest.mark.parametrize("row", CORPUS, ids=_ids(CORPUS))
@@ -301,8 +334,17 @@ def test_resolution_refuses_it_even_with_the_shape_rule_bypassed(row: Encoded) -
     here = decoded(row)
 
     if here is None:
-        with pytest.raises(socket.gaierror):
+        # A name rather than an address, so whether it resolves is the network's answer. Refused
+        # either way: nothing comes back, or what comes back is the answer recorded in
+        # ANSWERED_BY_THE_NETWORK and the address table denies it.
+        with pytest.raises((socket.gaierror, BlockedAddressError)) as refusal:
             resolve(forged, policy=POLICY)
+        if isinstance(refusal.value, BlockedAddressError):
+            answer = ANSWERED_BY_THE_NETWORK.get(row.written)
+            assert answer is not None, (
+                f"{row.written!r} resolved, and no network is recorded as answering it"
+            )
+            assert answer in refusal.value.reason or answer == refusal.value.address
         return
 
     if POLICY.permits_address(ipaddress.ip_address(here)):
@@ -319,3 +361,31 @@ def test_resolution_refuses_it_even_with_the_shape_rule_bypassed(row: Encoded) -
     with pytest.raises(BlockedAddressError) as refusal:
         resolve(forged, policy=POLICY)
     assert here in refusal.value.reason or here == refusal.value.address
+
+
+TRAILING_DOT = next(row for row in CORPUS if row.family == "trailing-dot")
+
+
+def test_regression_aws_runner_dns_a_network_that_answers_the_trailing_dot_is_still_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GitHub's AWS-hosted Ubuntu runners resolve `127.0.0.1.` to 127.0.0.1; the Azure ones do not.
+
+    The two tests above took the Azure answer as the only one, so CI failed whenever a job landed
+    on AWS (the scheduled runs of 2026-11-16 and 2026-11-23, and Dependabot's #39), and passed
+    on the next run. This answers the name the way those runners do, on every machine, so both
+    outcomes are exercised wherever the suite runs rather than wherever the scheduler puts it.
+    """
+    real_getaddrinfo = socket.getaddrinfo
+
+    def like_an_aws_runner(host: str, port: int, *args: object, **kwargs: object) -> list[tuple]:
+        if host == TRAILING_DOT.written:
+            return [
+                (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("127.0.0.1", port))
+            ]
+        return real_getaddrinfo(host, port, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(socket, "getaddrinfo", like_an_aws_runner)
+
+    test_the_platform_still_decodes_the_form(TRAILING_DOT)
+    test_resolution_refuses_it_even_with_the_shape_rule_bypassed(TRAILING_DOT)
