@@ -242,6 +242,11 @@ async def test_the_backend_sleeps_without_blocking_anything(server: RecordingSer
 
     Doing that with ``time.sleep`` would hold the loop for the length of the backoff, which is
     the same failure as resolving inline wearing different clothes.
+
+    **One tick, not five.** A blocking sleep never yields, so the counter never runs and ends at
+    0; a single tick is the loop turning while the backend slept, which is the whole claim.
+    Asking for five also asked the timer to wake every 5 ms on time, and a busy macOS runner
+    managed 3 in the 100 ms (2026-12-05), which failed a run of code that was not wrong.
     """
     policy = Policy(allowed_ports=frozenset({server.port}), allowed_networks=LOOPBACK)
     backend = AsyncSafeBackend(policy=policy)
@@ -258,7 +263,7 @@ async def test_the_backend_sleeps_without_blocking_anything(server: RecordingSer
         await backend.sleep(0.1)
         tasks.cancel_scope.cancel()
 
-    assert ticks >= 5
+    assert ticks >= 1
 
 
 def test_an_async_transport_refuses_a_proxy_and_a_unix_socket() -> None:
