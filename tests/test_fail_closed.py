@@ -165,6 +165,6 @@ def test_a_table_renders_as_a_count_rather_than_as_sixty_blocks() -> None:
     traceback and a REPL. Asserted rather than left to taste, because the generated form comes
     back the moment somebody removes the override without knowing why it is there.
     """
-    assert repr(DEFAULT_DENIED) == f"<AddressTable 60 blocks, registry {DEFAULT_DENIED.snapshot}>"
+    assert repr(DEFAULT_DENIED) == f"<AddressTable 63 blocks, registry {DEFAULT_DENIED.snapshot}>"
     assert len(repr(Policy())) < 1000
     assert repr(DEFAULT_DENIED) in repr(Policy())

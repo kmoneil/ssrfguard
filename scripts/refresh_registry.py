@@ -116,6 +116,37 @@ ADDITIONS: tuple[tuple[str, str, str, str, str], ...] = (
         "the standard library reports is_global=True. It is an internal-addressing prefix by "
         "construction.",
     ),
+    # These three are every IPv6 address outside 2000::/3, so that what nobody wrote down is
+    # refused rather than permitted. Spelled as the complement instead of as `::/0` plus a
+    # permitted `2000::/3`, so an ordinary public address still matches no row at all.
+    (
+        "::/3",
+        "Reserved by IETF",
+        "RFC4291",
+        "DENIED",
+        "IANA allocates global unicast from 2000::/3 and from nowhere else. The special-purpose "
+        "registry lists exceptions rather than the space around them, so a table built from it "
+        "alone permits everything here it does not mention, measured rather than assumed: "
+        "::ffff:0:7f00:1, the IPv4-translated form of 127.0.0.1 (RFC 2765), and 200::/7, which "
+        "overlay networks route. More specific rows win, so the NAT64 and IPv4-mapped wrappers "
+        "are still decoded.",
+    ),
+    (
+        "4000::/2",
+        "Reserved by IETF",
+        "RFC4291",
+        "DENIED",
+        "Same gap, above global unicast: a table built from the registries alone permits 4000::1. "
+        "The one listed block in here, 5f00::/16, keeps its own name.",
+    ),
+    (
+        "8000::/1",
+        "Reserved by IETF",
+        "RFC4291",
+        "DENIED",
+        "Same gap, for the upper half of the space. Unique-local, link-local, site-local and "
+        "multicast have rows of their own, and this decides everything between them.",
+    ),
 )
 
 # IANA truncates one name in its own CSV. Expanded here rather than shipped verbatim, because

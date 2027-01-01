@@ -28,7 +28,7 @@ from ipaddress import IPv4Network, IPv6Network, ip_network
 __all__ = ["REGISTRY_SNAPSHOT", "TABLE", "Block", "Reach"]
 
 #: The date the IANA registries below were fetched. Bumped by `scripts/refresh_registry.py`.
-REGISTRY_SNAPSHOT = "2026-08-22"
+REGISTRY_SNAPSHOT = "2027-01-01"
 
 
 class Reach(enum.Enum):
@@ -227,6 +227,34 @@ TABLE: tuple[Block, ...] = (
         "Deprecated by RFC 3879 and removed from the registry, so IANA alone permits it, and the "
         "standard library reports is_global=True. It is an internal-addressing prefix by "
         "construction.",
+    ),
+    _b(
+        "::/3",
+        "Reserved by IETF",
+        "RFC4291",
+        Reach.DENIED,
+        "IANA allocates global unicast from 2000::/3 and from nowhere else. The special-purpose "
+        "registry lists exceptions rather than the space around them, so a table built from it "
+        "alone permits everything here it does not mention, measured rather than assumed: "
+        "::ffff:0:7f00:1, the IPv4-translated form of 127.0.0.1 (RFC 2765), and 200::/7, which "
+        "overlay networks route. More specific rows win, so the NAT64 and IPv4-mapped wrappers "
+        "are still decoded.",
+    ),
+    _b(
+        "4000::/2",
+        "Reserved by IETF",
+        "RFC4291",
+        Reach.DENIED,
+        "Same gap, above global unicast: a table built from the registries alone permits 4000::1. "
+        "The one listed block in here, 5f00::/16, keeps its own name.",
+    ),
+    _b(
+        "8000::/1",
+        "Reserved by IETF",
+        "RFC4291",
+        Reach.DENIED,
+        "Same gap, for the upper half of the space. Unique-local, link-local, site-local and "
+        "multicast have rows of their own, and this decides everything between them.",
     ),
     # ---- Named only so a refusal can say what it refused ----
     _b(

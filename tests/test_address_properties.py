@@ -18,6 +18,9 @@ from ssrfguard._registry import TABLE
 DENIED_V4 = tuple(b for b in TABLE if b.reach is Reach.DENIED and b.network.version == 4)
 DENIED_V6 = tuple(b for b in TABLE if b.reach is Reach.DENIED and b.network.version == 6)
 
+#: The one block IANA allocates global unicast from, per its IPv6 address space registry.
+GLOBAL_UNICAST = ipaddress.ip_network("2000::/3")
+
 v4 = st.integers(min_value=0, max_value=2**32 - 1).map(ipaddress.IPv4Address)
 v6 = st.integers(min_value=0, max_value=2**128 - 1).map(ipaddress.IPv6Address)
 
@@ -36,7 +39,9 @@ def address_inside(draw: st.DrawFn, blocks: tuple[object, ...]) -> ipaddress._Ba
     block = draw(st.sampled_from(blocks))
     network = block.network  # type: ignore[attr-defined]
     offset = draw(st.integers(min_value=0, max_value=network.num_addresses - 1))
-    return ipaddress.ip_address(int(network.network_address) + offset)
+    # Indexed rather than rebuilt from an integer: `ip_address(1)` is the IPv4 address 0.0.0.1, so
+    # a draw near the bottom of `::/3` came back in the wrong family.
+    return network[offset]
 
 
 @settings(max_examples=400)
@@ -89,6 +94,28 @@ def test_a_refusal_always_says_why(address: ipaddress._BaseAddress) -> None:
         assert verdict.block.rfc in verdict.reason
 
 
+@settings(max_examples=500)
+@given(v6)
+def test_nothing_outside_global_unicast_is_permitted_on_its_own_account(
+    address: ipaddress.IPv6Address,
+) -> None:
+    """Unallocated space fails closed, asserted for the space rather than for three addresses.
+
+    IANA has allocated global unicast from `2000::/3` and from nowhere else, so outside it the
+    only way to a permit is through a wrapper whose embedded IPv4 address was itself permitted.
+    Before the reserved rows existed, an address no row mentioned was permitted, and most of
+    IPv6 was an address no row mentioned.
+    """
+    if address in GLOBAL_UNICAST:
+        return
+    verdict = DEFAULT_DENIED.classify(address)
+    if not verdict.blocked:
+        assert verdict.block is not None, f"{address} is outside {GLOBAL_UNICAST} and unlisted"
+        assert verdict.block.reach is Reach.TRANSLATED, (
+            f"{address} is outside {GLOBAL_UNICAST} and was permitted by {verdict.block.network}"
+        )
+
+
 @settings(max_examples=400)
 @given(v4)
 def test_wrapping_an_ipv4_address_never_launders_it(address: ipaddress.IPv4Address) -> None:
@@ -103,6 +130,7 @@ def test_wrapping_an_ipv4_address_never_launders_it(address: ipaddress.IPv4Addre
     wrapped = (
         ipaddress.IPv6Address((0xFFFF << 32) | packed),  # ::ffff:a.b.c.d
         ipaddress.IPv6Address(packed),  # ::a.b.c.d  (IPv4-compatible)
+        ipaddress.IPv6Address((0xFFFF << 48) | packed),  # ::ffff:0:a.b.c.d  (IPv4-translated)
         ipaddress.IPv6Address((0x0064FF9B << 96) | packed),  # 64:ff9b::a.b.c.d
         ipaddress.IPv6Address((0x2002 << 112) | (packed << 80)),  # 2002:a.b.c.d::
     )

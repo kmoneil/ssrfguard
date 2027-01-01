@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import socket
-from ipaddress import ip_address, ip_network
+from ipaddress import collapse_addresses, ip_address, ip_network
 from pathlib import Path
 
 import pytest
@@ -53,6 +53,18 @@ def test_every_departure_from_the_registries_explains_itself() -> None:
         if block.reach is Reach.TRANSLATED or block.note:
             assert block.note, f"{block.network} departs from the registry with no note"
             assert len(block.note) > 40, f"{block.network}'s note is too short to be a reason"
+
+
+def test_the_reserved_rows_and_global_unicast_are_the_whole_of_ipv6() -> None:
+    """No gap and no overlap, by arithmetic rather than by sampling.
+
+    A gap is an address that is permitted because nobody wrote it down, which is the defect these
+    rows close. An overlap would refuse part of the public internet.
+    """
+    reserved = [b.network for b in TABLE if b.name == "Reserved by IETF"]
+    unicast = ip_network("2000::/3")
+    assert list(collapse_addresses([*reserved, unicast])) == [ip_network("::/0")]
+    assert not any(unicast.overlaps(network) for network in reserved)
 
 
 def test_translated_blocks_are_the_closed_set_the_decoder_knows() -> None:

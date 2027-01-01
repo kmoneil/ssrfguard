@@ -50,6 +50,13 @@ DISAGREEMENTS: dict[str, str] = {
     "5f00::1": "SRv6 SIDs (RFC 9602); IANA says not globally reachable, CPython says it is. "
     "Live drift, not a historical one",
     "100:0:0:1::1": "RFC 9780 dummy prefix; same live drift as 5f00::/16",
+    "::ffff:0:7f00:1": "IPv4-translated (RFC 2765) carrying 127.0.0.1. Reserved space that no "
+    "special-purpose row covers; CPython calls it is_reserved and still is_global=True",
+    "::5efe:7f00:1": "an ISATAP interface identifier with no prefix in front of it; same space",
+    "200::1": "200::/7 was returned to IETF by RFC 4048 and never reallocated; is_global=True",
+    "4000::1": "reserved by IETF, outside the only global unicast allocation; is_global=True",
+    "fe00::1": "reserved by IETF, one bit from link-local; is_global=True",
+    "1fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff": "the last reserved address below 2000::/3",
     # the stdlib REFUSES this and we permit: a wrong deny we fix rather than inherit.
     "2002:808:808::": "6to4 carrying 8.8.8.8. CPython treats the whole of 2002::/16 as private, "
     "so a stdlib guard refuses a public destination; we decode and permit it",

@@ -125,7 +125,8 @@ def test_allowing_a_denied_block_permits_it_and_nothing_else(block: object) -> N
     """`allowed_networks` must be exactly as wide as it says, in both directions."""
     network = block.network  # type: ignore[attr-defined]
     assume(network.num_addresses >= 2)
-    inside = ipaddress.ip_address(int(network.network_address) + 1)
+    # Indexed, because `ip_address(1)` is 0.0.0.1: the integer form loses the family for `::/3`.
+    inside = network[1]
     policy = Policy(allowed_networks=(network,))
     assert policy.permits_address(inside), "an explicitly allowed network must be reachable"
     # ...and nothing outside it. Loopback is the check, unless the block under test contains it.

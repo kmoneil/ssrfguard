@@ -1,15 +1,15 @@
 # The address table
 
-`DEFAULT_DENIED` is what decides whether an address may be connected to. It is **60 rows
+`DEFAULT_DENIED` is what decides whether an address may be connected to. It is **63 rows
 generated from the IANA special-purpose address registries**, not a hand-written list of private
 ranges, and the difference shows up in four places.
 
 ```python
 >>> from ssrfguard import DEFAULT_DENIED, REGISTRY_SNAPSHOT
 >>> DEFAULT_DENIED
-<AddressTable 60 blocks, registry 2026-08-22>
+<AddressTable 63 blocks, registry 2027-01-01>
 >>> REGISTRY_SNAPSHOT
-'2026-08-22'
+'2027-01-01'
 ```
 
 [`examples/09_address_table.py`](../examples/09_address_table.py) runs everything on this page.
@@ -165,6 +165,7 @@ The registries in full, plus the departures below. The denied rows include:
 | `2001:db8::/32`, `3fff::/20`                        | Documentation                                                       |
 | `5f00::/16`                                         | Segment Routing SIDs                                                |
 | `224.0.0.0/4`, `ff00::/8`                           | Multicast                                                           |
+| `::/3`, `4000::/2`, `8000::/1`                      | Reserved by IETF: all IPv6 outside `2000::/3`                       |
 
 **Five translated blocks**, decoded rather than answered about: `::ffff:0.0.0.0/96` (IPv4-mapped),
 `64:ff9b::/96` (NAT64), `2002::/16` (6to4), `2001::/32` (Teredo) and `::/96` (the deprecated
@@ -191,7 +192,7 @@ copy.
 
 ## Where the table departs from IANA, and why
 
-Ten rows carry a `note` that is not a metadata endpoint, and every one of them is a place where following the registry literally
+Thirteen rows carry a `note` that is not a metadata endpoint, and every one of them is a place where following the registry literally
 would have produced a wrong answer. Read these before deciding the table is just a copy of a web
 page.
 
@@ -203,6 +204,14 @@ They are denied here.
 **Two multicast ranges IANA keeps in a different registry.** `224.0.0.0/4` and `ff00::/8` are not
 in the special-purpose table at all, so a generated table would miss them. The IPv6 side is
 worse: `ff02::1` is all-nodes, and the standard library reports it as globally reachable.
+
+**Three rows for the IPv6 space IANA has never handed out.** `::/3`, `4000::/2` and `8000::/1` are
+every address outside `2000::/3`, the one block global unicast is allocated from. The
+special-purpose registry lists exceptions rather than the space around them, so a table built from
+it alone permits `4000::1`, and it permits `::ffff:0:7f00:1`, the IPv4-translated form of
+`127.0.0.1`. More specific rows still win, so the wrappers below are decoded as before. A
+deployment that runs on reserved space on purpose, such as an overlay network on `200::/7`, names
+it in `allowed_networks`.
 
 **`64:ff9b::/96` is marked globally reachable by IANA, which is correct about routing** and
 useless as an answer. The prefix genuinely is public. What it carries is not, so it is decoded
