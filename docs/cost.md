@@ -118,9 +118,9 @@ factors are configurable, and a caller who wants it tighter turns one of them do
 
 ## Memory, and what is held
 
-The address table is 60 rows, built once at import and shared by every policy that does not
-replace it. It is indexed by address family at construction, so a lookup does not walk sixty
-networks.
+The address table is 63 rows, built once at import and shared by every policy that does not
+replace it. It is indexed by address family at construction, so a lookup does not walk all
+of them.
 
 `AddressTable.__repr__` renders a count rather than sixty blocks, and
 `tests/test_fail_closed.py::test_a_table_renders_as_a_count_rather_than_as_sixty_blocks` asserts

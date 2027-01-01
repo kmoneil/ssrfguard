@@ -72,6 +72,7 @@ they arrive in.
 | Points a name at `169.254.169.254` | The address table refuses the address after resolution, naming the block and its RFC | `tests/test_registry.py`, `tests/test_address_table.py` |
 | Writes the address so string matching misses it: `0177.0.0.1`, `2130706433`, `127.1`, `0x7f.0.0.1`, circled digits, a trailing dot, `localhost。` | Nothing here matches strings. Digits-and-dots that is not an address is refused by shape; everything else is decoded by the resolver and refused as an address | `tests/test_encodings.py`, thirteen forms, each refused at both layers |
 | Wraps the address in a translation prefix: NAT64, 6to4, Teredo, IPv4-mapped | The payload is unwrapped and re-checked, and the refusal names every hop walked to reach it | `tests/test_address_table.py`, `64:ff9b::7f00:1` refused as loopback |
+| Uses IPv6 space no registry row mentions: `4000::1`, or the IPv4-translated `::ffff:0:7f00:1` | Everything outside `2000::/3` is refused unless a more specific row says otherwise, so an address nobody wrote down is not a permit | `test_nothing_outside_global_unicast_is_permitted_on_its_own_account` |
 | **Moves the DNS record between the validation call and the connect call** | One lookup. The connection is made to the address that was validated, never to the name | `tests/test_rebinding.py`, against a real nameserver on a real UDP socket that changes its answers mid-request |
 | Moves the record to another **permitted** address, so re-validation would not notice | Same control. This is what separates pinning from checking twice, and the fixture proves the difference | `test_pinning_is_not_merely_preferring_a_public_address` |
 | Answers differently on **every** query | Same control, and the fixture answers from a sequence rather than a pair to prove it | `test_a_nameserver_that_flips_on_every_query_cannot_move_the_connection` |
@@ -98,7 +99,7 @@ A `Policy()` with nothing configured, which is what a caller who has not thought
 | `max_redirects` | `5` | Counted by the policy |
 | `max_url_length` | `8192` | Bounds what any scan reads |
 | `max_connection_attempts` | `4` | Bounds a name answering with two hundred addresses that all drop packets |
-| denied networks | **60 rows**, transcribed from the IANA IPv4 and IPv6 special-purpose registries, snapshot `2026-08-22`, plus four blocks the registries do not carry | Longest prefix wins |
+| denied networks | **63 rows**, transcribed from the IANA IPv4 and IPv6 special-purpose registries, snapshot `2027-01-01`, plus seven blocks the registries do not carry | Longest prefix wins |
 
 ## Residual risk
 
@@ -144,6 +145,13 @@ repository, and the value of this list is that it is in one place.
   deadline instead of at the platform's discretion, so the accumulation has a ceiling. It still
   cannot be cancelled, because the client offloads a synchronous call rather than awaiting an
   asynchronous one; that is a change to the client and is not made.
+- **A wrapper under an ordinary public prefix is not decoded.** RFC 6052 lets an operator run NAT64
+  on a prefix from their own global space, and an address under one looks like any other public
+  address to anybody who does not know that network. An ISATAP identifier such as
+  `2001:470::5efe:7f00:1` can be recognised and is still permitted: it names a tunnel endpoint
+  inside the site that owns the prefix, and ISATAP carries IPv6 to that endpoint rather than
+  translating to the IPv4 address. If your network runs a translator or a tunnel on its own
+  prefix, [deny that prefix with a row of your own](address-table.md#building-your-own).
 - **The address table is a transcription with a date on it.** IANA moves; the `egress` lane
   re-fetches the registries and compares them to the committed table as values, so a registry
   that moved is a failing test. Between runs, the table is as fresh as its snapshot.

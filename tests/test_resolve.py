@@ -15,7 +15,7 @@ from ipaddress import ip_address
 
 import pytest
 
-from ssrfguard import Address, BlockedAddressError, Policy, Target, resolve
+from ssrfguard import Address, BlockedAddressError, BlockedURLError, Policy, Target, resolve
 
 POLICY = Policy()
 
@@ -243,3 +243,33 @@ def test_address_renders_usefully() -> None:
     assert str(ipv4) == "1.1.1.1:80 (via one.example)"
     ipv6 = Address(socket.AF_INET6, ("::1", 443, 0, 0), ip_address("::1"), "::1")
     assert str(ipv6) == "[::1]:443", "a literal address does not need 'via' itself"
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "::ffff:0:127.0.0.1",  # reported: IPv4-translated, carrying loopback
+        "::5efe:127.0.0.1",  # reported: ISATAP identifier, carrying loopback
+        "4000::1",  # reported: reserved space above global unicast
+        "::ffff:0:169.254.169.254",  # the same wrapper, carrying the metadata endpoint
+        "200::1",  # reserved space an overlay network does route
+    ],
+)
+def test_regression_ghsa_wq8f_hxfm_w9fh_reserved_ipv6_is_refused(address: str) -> None:
+    """The default policy permitted any IPv6 address the special-purpose registries do not list.
+
+    Asked both ways in, because a literal is refused by `check_url` and a name only by `resolve`:
+    an AAAA record is the form an attacker controls without the URL looking like anything.
+    """
+    with pytest.raises(BlockedURLError, match="Reserved by IETF"):
+        POLICY.check_url(f"http://[{address}]/")
+    with pytest.raises(BlockedAddressError, match="Reserved by IETF"):
+        resolve(target(), policy=POLICY, resolver=answers((address, 6)))
+
+
+def test_reserved_ipv6_is_reachable_by_a_caller_who_says_so() -> None:
+    """The way back for a deployment that runs on reserved space and means it."""
+    overlay = Policy(allowed_networks=("200::/7",))
+    resolved = resolve(target(), policy=overlay, resolver=answers(("200::1", 6)))
+    assert [str(a.ip) for a in resolved] == ["200::1"]
+    assert not overlay.permits_address("4000::1"), "and nothing wider than was asked for"

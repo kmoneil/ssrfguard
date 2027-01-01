@@ -11,7 +11,7 @@ followed, including the ones with an anchor, since a section that was renamed le
 still looks right.
 
 **A number that was typed rather than derived.** `docs/address-table.md` says the shipped table
-has 60 rows, 13 of them permitted and 5 translated. Every one of those is read out of the table
+has 63 rows, 13 of them permitted and 5 translated. Every one of those is read out of the table
 here, so refreshing the registry either updates the prose or fails the build.
 
 **A guide nobody is pointed at.** A page that exists and is linked from nowhere is a page nobody
@@ -152,7 +152,7 @@ def test_the_documented_table_size_is_the_table_size() -> None:
     """`docs/address-table.md` quotes counts; they are read out of the table here."""
     text = (DOCS / "address-table.md").read_text(encoding="utf-8")
     counts = {
-        "60 rows": len(DEFAULT_DENIED.blocks),
+        "63 rows": len(DEFAULT_DENIED.blocks),
         "Thirteen permitted rows": sum(
             1 for block in DEFAULT_DENIED.blocks if block.reach is Reach.PERMITTED
         ),
@@ -164,7 +164,7 @@ def test_the_documented_table_size_is_the_table_size() -> None:
         ),
     }
     expected = {
-        "60 rows": 60,
+        "63 rows": 63,
         "Thirteen permitted rows": 13,
         "Five translated blocks": 5,
         "Five cloud metadata endpoints": 5,

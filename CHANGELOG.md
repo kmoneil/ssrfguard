@@ -6,6 +6,32 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Security
+
+- **The default policy permitted IPv6 addresses outside the space IANA has allocated, two forms
+  that embed `127.0.0.1` among them.** `4000::1`, `::ffff:0:127.0.0.1` (IPv4-translated, RFC 2765)
+  and `::5efe:127.0.0.1` (an ISATAP identifier with no prefix) passed `check_url` as literals and
+  `resolve` as the answer to a name. An address no row matches is permitted, and the IPv6
+  special-purpose registry lists exceptions rather than the space around them, so everything it
+  does not mention was let through. IANA allocates global unicast from `2000::/3` and from nowhere
+  else, and the table now says so: `::/3`, `4000::/2` and `8000::/1` are refused as "Reserved by
+  IETF". More specific rows still win, so `64:ff9b::808:808` and `::ffff:8.8.8.8` are decoded and
+  permitted as before.
+
+  **What it took to reach something** was a network that routes reserved space, such as an overlay
+  on `200::/7`, or a translator on the path. On an ordinary macOS or Linux host the two embedded
+  forms of loopback have no route and did not reach a listener there. A deployment that uses
+  reserved space on purpose now has to say so, with `allowed_networks=("200::/7",)` or whichever
+  prefix it runs on.
+
+  The property test that should have caught this asserted that classification never raises, and not
+  that an unlisted address is refused. It now has a neighbour that does, over the whole of IPv6,
+  and a second check that the three rows and `2000::/3` tile the space with no gap and no overlap.
+  `docs/threat-model.md` gains what is still not decoded: a translator or tunnel on a prefix out of
+  somebody's own public space.
+
+  Reported privately by Ilhamzjr, GHSA-wq8f-hxfm-w9fh.
+
 ### Fixed
 
 - **Two tests in `tests/test_encodings.py` failed whenever CI ran them on an AWS-hosted

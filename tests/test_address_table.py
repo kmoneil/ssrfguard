@@ -50,6 +50,16 @@ CORPUS: tuple[tuple[str, bool, str], ...] = (
     ("3fff::1", True, "documentation, allocated 2024"),
     ("240.0.0.1", True, "reserved"),
     ("100::1", True, "discard-only"),
+    # IPv6 that IANA has never allocated for anything, which no registry row mentions
+    ("::ffff:0:7f00:1", True, "RFC2765 IPv4-translated carrying 127.0.0.1; is_global=True"),
+    ("::5efe:7f00:1", True, "ISATAP identifier with no prefix, carrying 127.0.0.1"),
+    ("200::1", True, "200::/7, returned to IETF by RFC4048; overlay networks squat on it"),
+    ("4000::1", True, "first reserved address above global unicast"),
+    ("fe00::1", True, "fe00::/9, reserved, next to link-local"),
+    # the edges of 2000::/3, which the reserved rows must meet and not cross
+    ("1fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", True, "last address below global unicast"),
+    ("2000::", False, "first address of global unicast"),
+    ("3ffe:ffff:ffff:ffff:ffff:ffff:ffff:ffff", False, "global unicast, just below 3fff::/20"),
     # translation prefixes carrying something internal
     ("64:ff9b::7f00:1", True, "NAT64 carrying 127.0.0.1; is_global=True"),
     ("64:ff9b::a00:1", True, "NAT64 carrying 10.0.0.1"),
