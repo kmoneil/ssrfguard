@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 0.4.2 - 2027-01-01
 
 ### Security
 
@@ -23,6 +23,9 @@ All notable changes to this project are documented here. The format follows
   forms of loopback have no route and did not reach a listener there. A deployment that uses
   reserved space on purpose now has to say so, with `allowed_networks=("200::/7",)` or whichever
   prefix it runs on.
+
+  **Every release before this one is affected**, 0.1.0 to 0.4.1, measured by asking each of them
+  rather than by reading the history.
 
   The property test that should have caught this asserted that classification never raises, and not
   that an unlisted address is refused. It now has a neighbour that does, over the whole of IPv6,
