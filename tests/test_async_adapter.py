@@ -462,17 +462,17 @@ async def test_every_validated_address_is_tried(server: RecordingServer) -> None
     The first answer for a dual-stack host is routinely unreachable, and a guard that gave up
     there would become a support burden and then get removed. The first address below is a
     loopback nothing is listening on; the second is the server.
-    """
-    closed = socket.socket()
-    closed.bind(("127.0.0.1", 0))
-    closed.close()
 
-    policy = Policy(allowed_ports=frozenset({server.port}), allowed_networks=LOOPBACK)
-    resolver = Resolver(**{"failover.test": ["127.0.0.9", "127.0.0.1"]})
+    **`::1` rather than another `127.0.0.0/8` address**, because every platform assigns it, so the
+    refusal comes back at once. macOS assigns only `127.0.0.1` out of that block: a connection to
+    `127.0.0.9` there is never answered, and this test waited 75 seconds for the kernel to give up.
+    """
+    policy = Policy(allowed_ports=frozenset({server.port}), allowed_networks=(*LOOPBACK, "::1/128"))
+    resolver = Resolver(**{"failover.test": ["::1", "127.0.0.1"]})
     backend = AsyncSafeBackend(policy=policy, resolver=resolver)
 
-    # 127.0.0.9 has nothing listening on this port, so the first attempt is refused and the
-    # second is the one that answers.
+    # The server is bound to 127.0.0.1 alone, so the first attempt is refused and the second is
+    # the one that answers.
     stream = await backend.connect_tcp("failover.test", server.port)
     try:
         assert stream.get_extra_info("server_addr")[0] == "127.0.0.1"
