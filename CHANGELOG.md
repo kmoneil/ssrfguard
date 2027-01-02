@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- **`docs/address-table.md` said `192.0.0.171` is permitted, and the table refuses it.** The same
+  sample credited the refusal of `192.0.0.1` to `192.0.0.0/24`, where the `/29` inside it decides,
+  and `examples/09_address_table.py` counted three permitted addresses in that block where there
+  are two. The table was right throughout. A test now asks the table about every verdict the
+  documentation prints.
+
+- **`test_every_validated_address_is_tried` took 75 seconds on macOS.** Its unreachable first
+  address was `127.0.0.9`, which macOS does not assign, so the connection was never answered and
+  the test waited for the kernel to give up. It uses `::1`, which refuses at once. Nothing under
+  `src/` changes in either entry.
+
 ## 0.4.2 - 2027-01-01
 
 ### Security

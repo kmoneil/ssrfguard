@@ -69,10 +69,10 @@ The table resolves like a routing table, so a specific row can permit something 
 one:
 
 ```
-DENY  192.0.0.1     decided by 192.0.0.0/24 (IETF Protocol Assignments, denied)
+DENY  192.0.0.1     decided by 192.0.0.0/29 (IPv4 Service Continuity Prefix, denied)
 allow 192.0.0.9     decided by 192.0.0.9/32 (Port Control Protocol Anycast, permitted)
 allow 192.0.0.10    decided by 192.0.0.10/32 (Traversal Using Relays around NAT Anycast, permitted)
-allow 192.0.0.171   decided by 192.0.0.171/32 (NAT64/DNS64 Discovery, permitted)
+DENY  192.0.0.171   decided by 192.0.0.171/32 (NAT64/DNS64 Discovery, denied)
 ```
 
 ## Wrappers are decoded, not answered about

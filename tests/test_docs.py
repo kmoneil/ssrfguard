@@ -25,6 +25,7 @@ too, or the same suite fails on a contributor's machine with errors that look li
 from __future__ import annotations
 
 import re
+from ipaddress import ip_address
 from pathlib import Path
 
 import pytest
@@ -178,6 +179,38 @@ def test_the_documented_table_size_is_the_table_size() -> None:
             f"the table now has {actual} where docs/address-table.md says {phrase!r}. Refresh "
             f"the registry and the prose in the same commit."
         )
+
+
+#: A verdict as the prose and `examples/09_address_table.py` both print one:
+#: `DENY  192.0.0.1     decided by 192.0.0.0/29 (IPv4 Service Continuity Prefix, denied)`.
+VERDICT = re.compile(r"^(DENY|allow) +(\S+) +decided by (\S+) \((.+), (\w+)\)$", re.MULTILINE)
+
+
+def test_regression_documented_verdicts_every_verdict_the_docs_print_is_the_tables() -> None:
+    """A sample verdict is a claim about the table, so the table is asked.
+
+    `docs/address-table.md` printed `192.0.0.171` as permitted while the table refused it, and
+    named the wrong row for `192.0.0.1`. Both read as output somebody had pasted, which is what
+    made them believable, and nothing compared them to what the table says.
+    """
+    printed = [
+        (path.name, *found)
+        for path in MARKDOWN
+        for found in VERDICT.findall(path.read_text("utf-8"))
+    ]
+    assert len(printed) >= 4, "the pattern no longer finds the verdicts it was written for"
+    for name, word, address, network, block, reach in printed:
+        decided = DEFAULT_DENIED.match(ip_address(address))
+        assert decided is not None, f"{name}: no row decides {address}"
+        said = (word, network, block, reach)
+        blocked = DEFAULT_DENIED.classify(address).blocked
+        actual = (
+            "DENY" if blocked else "allow",
+            str(decided.network),
+            decided.name,
+            decided.reach.value,
+        )
+        assert said == actual, f"{name} says {said} about {address}; the table says {actual}"
 
 
 def test_the_documented_registry_snapshot_is_the_shipped_one() -> None:

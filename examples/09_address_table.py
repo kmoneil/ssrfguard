@@ -101,7 +101,7 @@ def longest_prefix() -> None:
         deciding = f"{match.network} ({match.name}, {match.reach.value})" if match else "no row"
         print(f"  {'DENY ' if verdict.blocked else 'allow'} {text:14} decided by {deciding}")
     print()
-    print("  192.0.0.0/24 is denied as IETF Protocol Assignments. Three /32s inside it are")
+    print("  192.0.0.0/24 is denied as IETF Protocol Assignments. Two /32s inside it are")
     print("  anycast services IANA marks globally reachable, and they are permitted, because")
     print("  refusing a public anycast address protects nothing and breaks something.")
 
